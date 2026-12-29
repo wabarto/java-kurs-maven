@@ -1,5 +1,10 @@
 package pl.kurs.api.order;
 
+import java.lang.reflect.Proxy;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+
 // Tell, Don't Ask
 public class Demo {
     public static void main(String[] args) {
@@ -33,6 +38,66 @@ public class Demo {
         System.out.println(enum1 == enum2);
 
 
+
+        Email email = new Email.Builder()
+                .from("test@gmail.com")
+                .to("test@gmail.com")
+                .subject("123")
+                .body("Raport")
+                .html(true)
+                .attach("/raport.pdf")
+                .build();
+
+        System.out.println(email);
+
+
+        ProxyUserRepository real = new DatabaseUserRepository();
+        ProxyUserRepository cached = new CachingUserRepositoryProxy(real);
+        ProxyUserRepository logged = new LoggingUserRepositoryProxy(cached);
+        // logged -> cached -> real
+
+
+        System.out.println("----first------");
+        Optional<User> u1 = logged.findById(5L);
+
+        System.out.println("-----second------");
+        Optional<User> u2 = logged.findById(5L);
+
+
+        ProxyUserRepository dynamic = (ProxyUserRepository) Proxy.newProxyInstance(
+                ProxyUserRepository.class.getClassLoader(),
+                new Class<?>[] { ProxyUserRepository.class },
+                new TimingInvocationHandler(new DatabaseUserRepository()));
+
+        dynamic.findById(5L);
+        dynamic.findAll();
+
+
+//        if (type.equals"SOMETHING1") {
+//            total = price * quantity * 0.85;
+//        } else if (type.equals("SOMETHING2")) {
+//            total = price * qyantity * 0.90;
+//        } else if (type.equals("SOMETHING3")) {
+//            total = Math.max(price * quantity - 50, 0);
+//        }
+
+
+        DiscountStrategy noDiscount = (price, quantity) -> price * quantity;
+        DiscountStrategy loyalty = (price, quantity) -> price * quantity * 0.90;
+        DiscountStrategy vip = (price, quantity) -> price * quantity * 0.80;
+
+        Map<String, DiscountStrategy> strategies = new LinkedHashMap<>();
+        strategies.put("STANDARD", noDiscount);
+        strategies.put("LOYALTY", loyalty);
+        strategies.put("VIP", vip);
+
+        double price = 49.99;
+        int quantity = 12;
+
+        for (Map.Entry<String, DiscountStrategy> entry : strategies.entrySet()) {
+            PriceCalculator priceCalculator = new PriceCalculator(entry.getValue());
+            System.out.println(priceCalculator.calculate(price, quantity));
+        }
 
     }
 }
