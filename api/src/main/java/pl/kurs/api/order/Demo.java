@@ -2,11 +2,13 @@ package pl.kurs.api.order;
 
 import java.lang.reflect.Proxy;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 // Tell, Don't Ask
 public class Demo {
+
     public static void main(String[] args) {
 //        var service = new ReservationService();
 //        var reservation = new Reservation("100");
@@ -99,5 +101,31 @@ public class Demo {
             System.out.println(priceCalculator.calculate(price, quantity));
         }
 
+
+        OrderEventBus bus = new OrderEventBus();
+
+        bus.subscribe("ORDER_PLACED", new EmailNotificationListener());
+        bus.subscribe("ORDER_PLACED", new WarehouseListener());
+        bus.subscribe("ORDER_PLACED", new AnalyticsListener());
+        bus.subscribe("ORDER_CANCELLED", new EmailNotificationListener());
+
+        OrderService orderService = new OrderService(bus);
+
+
+        orderService.placeOrder(new Order(List.of()));
+        orderService.cancelOrder(new Order(List.of()));
+
+        buildChain().handle(new ApiRequest("/api", "token", "body", Map.of("Content-Type", "application/json")));
+
+
+    }
+
+    static RequestHandler buildChain () {
+        RequestHandler auth = new AuthHandler();
+        auth.setNext(new ContentTypeHandler())
+                .setNext(new RateLimitHandler())
+                .setNext(new BusinessHandler());
+
+        return auth;
     }
 }
